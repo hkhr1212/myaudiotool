@@ -32,15 +32,21 @@
     canvas { width: 100%; height: 180px; background: #000; border-bottom: 2px solid #444; display: block; }
     
     .history-box { width: 100%; background: #1a1a1a; padding: 10px; border-radius: 4px; border: 1px solid #333; font-size: 13px; box-sizing: border-box; }
+    .history-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444; padding-bottom: 5px; margin-bottom: 5px; }
+    .history-title-main { font-weight: bold; font-size: 13px; color: #ccc; }
+    .clear-btn { background: #d9534f; color: white; border: none; padding: 2px 6px; font-size: 10px; border-radius: 3px; cursor: pointer; margin: 0; }
+    .clear-btn:active { background: #c9302c; }
     .history-item { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #222; }
-    .history-title { font-weight: bold; text-align: center; margin-bottom: 5px; border-bottom: 1px solid #444; padding-bottom: 2px; }
+    .history-title { font-weight: bold; text-align: center; margin-bottom: 3px; padding-bottom: 2px; font-size: 11px; border-bottom: 1px dashed #333; }
     .hist-red { color: #ff3b30; }
     .hist-yellow { color: #ffeb3b; }
+    .hist-blue { color: #4da6ff; }
 
-    .detect-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-    .detect-box { background: #222; padding: 10px; border-radius: 8px; border: 1px solid #444; text-align: center; }
-    .detect-label { font-size: 11px; color: #aaa; margin-bottom: 5px; }
-    .detect-value { font-size: 20px; color: #ffeb3b; font-weight: bold; }
+    .detect-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .detect-box { background: #222; padding: 10px 5px; border-radius: 8px; border: 1px solid #444; text-align: center; }
+    .detect-label { font-size: 10px; color: #aaa; margin-bottom: 5px; }
+    .detect-value { font-size: 16px; color: #ffeb3b; font-weight: bold; }
+    .detect-value-dip { font-size: 16px; color: #4da6ff; font-weight: bold; }
 
     .detect-btn { background: #007AFF; padding: 15px; width: 100%; font-size: 16px; font-weight: bold; margin-top: 10px; }
     .detect-btn.active { background: #ff3b30; }
@@ -100,15 +106,19 @@
 </div>
 
 <div class="section" id="analyzerSection">
-  <h3>▼ ハウリング検知</h3>
+  <h3>▼ ハウリング・カット検知</h3>
   <div class="detect-grid">
     <div class="detect-box">
       <div class="detect-label">ピーク周波数</div>
       <div id="peakFreq" class="detect-value">--- Hz</div>
     </div>
     <div class="detect-box">
-      <div class="detect-label">近似帯域</div>
+      <div class="detect-label">ハウリング近似</div>
       <div id="targetBand" class="detect-value">--- Hz</div>
+    </div>
+    <div class="detect-box">
+      <div class="detect-label">削れすぎ帯域</div>
+      <div id="dipBand" class="detect-value-dip">--- Hz</div>
     </div>
   </div>
 
@@ -118,10 +128,16 @@
       <div id="canvasLabels" style="position:relative; height: 70px; font-size: 10px; color: #aaa; margin-top: 5px; border-top: 1px solid #333;"></div>
     </div>
     <div class="history-box">
+      <div class="history-header">
+        <span class="history-title-main">📊 検知履歴</span>
+        <button class="clear-btn" onclick="clearHistory()">履歴をクリア</button>
+      </div>
       <div class="history-title hist-red">🚨 赤(頻出)</div>
       <div id="historyListRed"></div>
-      <div class="history-title hist-yellow" style="margin-top:10px;">⚠️ 黄(頻出)</div>
+      <div class="history-title hist-yellow" style="margin-top:6px;">⚠️ 黄(頻出)</div>
       <div id="historyListYellow"></div>
+      <div class="history-title hist-blue" style="margin-top:6px;">🔷 削れすぎ(頻出)</div>
+      <div id="historyListBlue"></div>
     </div>
   </div>
 
@@ -167,9 +183,11 @@ const canvas = document.getElementById('visualizer');
 const ctx = canvas.getContext('2d');
 const peakDisplay = document.getElementById('peakFreq');
 const targetDisplay = document.getElementById('targetBand');
+const dipDisplay = document.getElementById('dipBand');
 const detectBtn = document.getElementById('detectBtn');
 const historyListRedDiv = document.getElementById('historyListRed');
 const historyListYellowDiv = document.getElementById('historyListYellow');
+const historyListBlueDiv = document.getElementById('historyListBlue');
 
 function parseFreq(str) {
   if (typeof str !== 'string') return parseFloat(str);
@@ -262,7 +280,7 @@ detectBtn.onclick = async () => {
     detectBtn.textContent = "検知を停止";
     detectBtn.classList.add('active');
     draw();
-  } catch (err) { alert(alertMsg); }
+  } catch (err) { alert("マイクの使用を許可してください。"); }
 };
 
 function draw() {
@@ -273,20 +291,36 @@ function draw() {
   analyser.getByteFrequencyData(dataArray);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  let maxVal = 0, maxIndex = -1, sum = 0;
+  
+  let maxVal = 0, maxIndex = -1, minVal = 255, minIndex = -1, sum = 0, validCount = 0;
   const logBase = Math.log10(bufferLength);
+
+  // 一定範囲の周波数帯（概ね100Hz〜10kHz領域）で平均・凹みを計算
+  const startIndex = Math.floor((100 * analyser.fftSize) / audioCtx.sampleRate);
+  const endIndex = Math.floor((10000 * analyser.fftSize) / audioCtx.sampleRate);
+
   for (let i = 0; i < bufferLength; i++) {
     const val = dataArray[i];
     sum += val;
     if (val > maxVal) { maxVal = val; maxIndex = i; }
+    
+    if (i >= startIndex && i <= endIndex) {
+      if (val < minVal) { minVal = val; minIndex = i; }
+      validCount++;
+    }
+
     let x = (Math.log10(i + 1) / logBase) * canvas.width;
     let nextX = (Math.log10(i + 2) / logBase) * canvas.width;
     let w = nextX - x;
     const barHeight = (val / 255) * canvas.height;
+    
     ctx.fillStyle = val > 240 ? '#ff3b30' : (val > 200 ? '#ffeb3b' : '#00ff99');
     ctx.fillRect(x, canvas.height - barHeight, w + 1, barHeight);
   }
+
   const average = sum / bufferLength;
+
+  // ハウリング検知（ピーク）
   if (maxVal > 200 && maxVal > average + 85) {
     const level = maxVal > 240 ? 'red' : 'yellow';
     const rawFreq = Math.round(maxIndex * audioCtx.sampleRate / analyser.fftSize);
@@ -295,6 +329,15 @@ function draw() {
   } else {
     if(Math.random() > 0.9) clearHighlights();
   }
+
+  // 削れすぎ検知（ディップ: 全体の平均がある程度あり、かつ特定の帯域が極端に落ち込んでいる場合）
+  if (average > 60 && minVal < average - 50 && minIndex !== -1) {
+    const rawDipFreq = Math.round(minIndex * audioCtx.sampleRate / analyser.fftSize);
+    findNearestDip(rawDipFreq);
+  } else {
+    if(Math.random() > 0.9) dipDisplay.textContent = "--- Hz";
+  }
+
   updateHistory();
 }
 
@@ -320,18 +363,48 @@ function findNearest(detectedFreq, level) {
   }
 }
 
+function findNearestDip(detectedFreq) {
+  let nearestLabel = null;
+  let minDiff = Infinity;
+  guideBands.forEach(b => {
+    const f = parseFreq(b);
+    const diff = Math.abs(f - detectedFreq);
+    if (diff < minDiff && diff < f * 0.15) { minDiff = diff; nearestLabel = b; }
+  });
+  if (nearestLabel) {
+    dipDisplay.textContent = nearestLabel + " Hz";
+    if (historyData.length === 0 || Date.now() - historyData[historyData.length-1].time > 800) {
+      historyData.push({ time: Date.now(), band: nearestLabel, level: 'blue' });
+    }
+  }
+}
+
 function updateHistory() {
   const now = Date.now();
   historyData = historyData.filter(h => now - h.time < 60000);
-  const countsRed = {}, countsYellow = {};
+  const countsRed = {}, countsYellow = {}, countsBlue = {};
   historyData.forEach(h => {
     if (h.level === 'red') countsRed[h.band] = (countsRed[h.band] || 0) + 1;
-    else countsYellow[h.band] = (countsYellow[h.band] || 0) + 1;
+    else if (h.level === 'yellow') countsYellow[h.band] = (countsYellow[h.band] || 0) + 1;
+    else if (h.level === 'blue') countsBlue[h.band] = (countsBlue[h.band] || 0) + 1;
   });
   const sortedRed = Object.keys(countsRed).sort((a, b) => countsRed[b] - countsRed[a]);
   const sortedYellow = Object.keys(countsYellow).sort((a, b) => countsYellow[b] - countsYellow[a]);
+  const sortedBlue = Object.keys(countsBlue).sort((a, b) => countsBlue[b] - countsBlue[a]);
+
   historyListRedDiv.innerHTML = sortedRed.slice(0, 3).map(band => `<div class="history-item"><span>${band}Hz</span><span>${countsRed[band]}回</span></div>`).join('');
   historyListYellowDiv.innerHTML = sortedYellow.slice(0, 3).map(band => `<div class="history-item"><span>${band}Hz</span><span>${countsYellow[band]}回</span></div>`).join('');
+  historyListBlueDiv.innerHTML = sortedBlue.slice(0, 3).map(band => `<div class="history-item"><span>${band}Hz</span><span>${countsBlue[band]}回</span></div>`).join('');
+}
+
+function clearHistory() {
+  historyData = [];
+  historyListRedDiv.innerHTML = '';
+  historyListYellowDiv.innerHTML = '';
+  historyListBlueDiv.innerHTML = '';
+  peakDisplay.textContent = "--- Hz";
+  targetDisplay.textContent = "--- Hz";
+  dipDisplay.textContent = "--- Hz";
 }
 
 function clearHighlights() { document.querySelectorAll('.row').forEach(row => row.classList.remove('highlight-band')); }
@@ -476,7 +549,7 @@ function updateStatus() { instruments.forEach(t => {
 }); }
 
 /* -----------------------------------------
-    開発者用パスワード確認 
+    開発者用パスワード確認 (keion8396)
 ----------------------------------------- */
 function checkPassword() {
   const input = prompt("開発者用パスワードを入力してください：");
