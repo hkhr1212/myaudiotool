@@ -49,6 +49,10 @@
     .autosave-msg { font-size: 11px; color: #00ff99; margin-top: 5px; height: 14px; }
     .prompt-msg { font-size: 12px; color: #ffeb3b; margin: 10px 0; display: block; }
 
+    /* 自動保存ON/OFFトグル用スタイル */
+    .autosave-toggle-btn { background: #2a4; color: white; font-weight: bold; transition: background 0.3s; }
+    .autosave-toggle-btn.off { background: #666; color: #ccc; }
+
     @media (min-width: 600px) {
       .analyzer-main { flex-direction: row; }
       .history-box { width: 180px; }
@@ -67,6 +71,11 @@
 <div class="editor">
   <h3>▼ 楽器の選択</h3>
   <div id="instrumentButtons"></div>
+  
+  <div style="margin-top: 10px;">
+    <button id="autosaveToggleBtn" class="autosave-toggle-btn" onclick="toggleAutosave()">自動保存: ON</button>
+  </div>
+  
   <span class="prompt-msg">※ 最初に楽器の「読込」ボタンを押すと、10秒ごとの自動保存が有効になります。</span>
   <div id="autosaveStatus" class="autosave-msg"></div>
   <br>
@@ -152,6 +161,7 @@ let audioCtx = null, currentOsc = null, currentGain = null, stopTimer = null;
 let currentPlayingFreq = null; 
 let analyser = null, isAnalysing = false, historyData = [];
 let currentInstrument = null; 
+let isAutosaveEnabled = true; // 自動保存機能のON/OFFフラグ
 
 const canvas = document.getElementById('visualizer');
 const ctx = canvas.getContext('2d');
@@ -252,7 +262,7 @@ detectBtn.onclick = async () => {
     detectBtn.textContent = "検知を停止";
     detectBtn.classList.add('active');
     draw();
-  } catch (err) { alert("マイクの使用を許可してください。"); }
+  } catch (err) { alert(alertMsg); }
 };
 
 function draw() {
@@ -416,8 +426,22 @@ function load(type) {
   currentInstrument = type; render(); updateAutosaveMsg();
 }
 
+/* 自動保存ON/OFF切り替え関数 */
+function toggleAutosave() {
+  isAutosaveEnabled = !isAutosaveEnabled;
+  const btn = document.getElementById("autosaveToggleBtn");
+  if (isAutosaveEnabled) {
+    btn.innerText = "自動保存: ON";
+    btn.classList.remove("off");
+  } else {
+    btn.innerText = "自動保存: OFF";
+    btn.classList.add("off");
+  }
+  updateAutosaveMsg();
+}
+
 function autoSave() {
-  if (currentInstrument) {
+  if (currentInstrument && isAutosaveEnabled) {
     localStorage.setItem("eq_" + currentInstrument, JSON.stringify(eq));
     const msg = document.getElementById("autosaveStatus");
     const now = new Date();
@@ -429,7 +453,13 @@ function autoSave() {
 
 function updateAutosaveMsg() {
     const msg = document.getElementById("autosaveStatus");
-    if (currentInstrument) msg.innerText = "現在 " + currentInstrument.toUpperCase() + " を編集中（10秒ごとに自動保存中）";
+    if (!isAutosaveEnabled) {
+      msg.innerText = "自動保存はOFFになっています";
+    } else if (currentInstrument) {
+      msg.innerText = "現在 " + currentInstrument.toUpperCase() + " を編集中（10秒ごとに自動保存中）";
+    } else {
+      msg.innerText = "";
+    }
 }
 
 function resetWithSave(type) { 
@@ -446,7 +476,7 @@ function updateStatus() { instruments.forEach(t => {
 }); }
 
 /* -----------------------------------------
-    開発者用パスワード確認 (keion8396)
+    開発者用パスワード確認 
 ----------------------------------------- */
 function checkPassword() {
   const input = prompt("開発者用パスワードを入力してください：");
