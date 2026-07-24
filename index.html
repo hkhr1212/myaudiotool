@@ -68,6 +68,8 @@
     .nav-container { margin-top: 50px; text-align: center; padding: 10px; border-top: 1px solid #333; }
     .nav-btn { background: none; border: none; padding: 5px; font-size: 11px; color: #555; cursor: pointer; text-decoration: underline; width: auto; }
     .nav-btn:hover { color: #888; background: none; }
+
+
   </style>
 </head>
 <body>
@@ -156,6 +158,23 @@
   あくまで補助的な目安として利用し、最終的な調整は必ず自分自身の耳で聴いて、音の違和感や音質を判断してくださいね。
 </div>
 
+<!-- ここに追加 -->
+<div class="section">
+  <h3>▼ EQ辞典</h3>
+
+  <button onclick="toggleGuide('instrumentGuide')">
+    楽器ごとの周波数を見る
+  </button>
+
+  <button onclick="toggleGuide('problemGuide')">
+    症状から探す
+  </button>
+
+  <div id="instrumentGuide" style="display:none; margin-top:15px;"></div>
+
+  <div id="problemGuide" style="display:none; margin-top:15px;"></div>
+</div>
+
 <div class="nav-container">
   <button class="nav-btn" onclick="checkPassword()">
     開発者用ページへ
@@ -188,6 +207,8 @@ const detectBtn = document.getElementById('detectBtn');
 const historyListRedDiv = document.getElementById('historyListRed');
 const historyListYellowDiv = document.getElementById('historyListYellow');
 const historyListBlueDiv = document.getElementById('historyListBlue');
+
+
 
 function parseFreq(str) {
   if (typeof str !== 'string') return parseFloat(str);
@@ -548,8 +569,197 @@ function updateStatus() { instruments.forEach(t => {
   if(targetStatus) targetStatus.innerText = localStorage.getItem("eq_" + t) ? "●保存済" : ""; 
 }); }
 
+
+const instrumentGuideData = {
+
+"男性ボーカル":`
+<b>80Hz以下</b> 不要な低域・ハンドリングノイズ
+<br><b>80～120Hz</b> 胸鳴り・重厚感
+<br><b>120～200Hz</b> 太さ
+<br><b>200～350Hz</b> モコモコ・こもり
+<br><b>350～700Hz</b> 鼻声
+<br><b>1～2kHz</b> 輪郭
+<br><b>2～4kHz</b> 抜け・明瞭さ
+<br><b>4～6kHz</b> エッジ・存在感
+<br><b>6～8kHz</b> 歯擦音(サ行)
+<br><b>10kHz以上</b> 空気感
+`,
+
+"女性ボーカル":`
+<b>100Hz以下</b> 不要な低域
+<br><b>120～250Hz</b> 太さ
+<br><b>250～500Hz</b> モコモコ
+<br><b>600Hz～1kHz</b> 鼻声
+<br><b>2～3kHz</b> 輪郭
+<br><b>3～5kHz</b> 明瞭さ
+<br><b>5～7kHz</b> 張り
+<br><b>7～9kHz</b> 歯擦音
+<br><b>10～15kHz</b> 空気感
+`,
+
+"キック":`
+<b>30～50Hz</b> 超低域
+<br><b>50～80Hz</b> 重低音
+<br><b>80～120Hz</b> 太さ
+<br><b>200～350Hz</b> モコモコ
+<br><b>400～800Hz</b> 箱鳴り
+<br><b>2～4kHz</b> アタック
+<br><b>5～8kHz</b> ビーター音
+`,
+
+"スネア":`
+<b>100～180Hz</b> 太さ
+<br><b>180～250Hz</b> 胴鳴り
+<br><b>300～600Hz</b> モコモコ
+<br><b>800Hz～1kHz</b> 箱鳴り
+<br><b>2～5kHz</b> アタック
+<br><b>6～10kHz</b> スナッピー
+`,
+
+"ハイタム":`
+<b>180～300Hz</b> 基音
+<br><b>300～600Hz</b> モコモコ
+<br><b>2～4kHz</b> アタック
+<br><b>6kHz以上</b> アタック感
+`,
+
+"ロータム":`
+<b>100～180Hz</b> 基音
+<br><b>200～400Hz</b> 太さ
+<br><b>300～600Hz</b> モコモコ
+<br><b>2～4kHz</b> アタック
+`,
+
+"フロアタム":`
+<b>60～120Hz</b> 基音
+<br><b>120～250Hz</b> 太さ
+<br><b>250～500Hz</b> モコモコ
+<br><b>2～4kHz</b> アタック
+`,
+
+"ハイハット":`
+<b>300Hz以下</b> 不要帯域
+<br><b>500Hz～1kHz</b> 金属感
+<br><b>4～8kHz</b> アタック
+<br><b>8～12kHz</b> シャリ感
+<br><b>12kHz以上</b> 空気感
+`,
+
+"クラッシュ":`
+<b>300Hz以下</b> 不要帯域
+<br><b>500Hz～1kHz</b> 金属感
+<br><b>3～6kHz</b> アタック
+<br><b>6～12kHz</b> 広がり
+<br><b>12kHz以上</b> 輝き
+`,
+
+"ライド":`
+<b>300～500Hz</b> 胴鳴り
+<br><b>1～3kHz</b> ベル
+<br><b>4～8kHz</b> スティックアタック
+<br><b>10kHz以上</b> きらびやかさ
+`,
+
+"ベース":`
+<b>30～50Hz</b> 超低域
+<br><b>50～80Hz</b> 重低音
+<br><b>80～120Hz</b> 太さ
+<br><b>200～300Hz</b> モコモコ
+<br><b>400～700Hz</b> 輪郭
+<br><b>700Hz～1.5kHz</b> 指弾き・ピック感
+<br><b>2～5kHz</b> アタック
+`,
+
+"エレキギター":`
+<b>80Hz以下</b> 不要帯域
+<br><b>100～200Hz</b> 重さ
+<br><b>200～500Hz</b> 太さ
+<br><b>500Hz～1kHz</b> モコモコ
+<br><b>1～2kHz</b> 輪郭
+<br><b>2～4kHz</b> 抜け
+<br><b>4～6kHz</b> ジャリジャリ
+<br><b>6kHz以上</b> ノイズ・耳痛
+`,
+
+"アコギ":`
+<b>80Hz以下</b> 不要帯域
+<br><b>100～200Hz</b> 太さ
+<br><b>200～400Hz</b> モコモコ
+<br><b>1～2kHz</b> 輪郭
+<br><b>2～5kHz</b> ピッキング
+<br><b>8～12kHz</b> 空気感
+`,
+
+"ピアノ":`
+<b>30～80Hz</b> 重低音
+<br><b>80～200Hz</b> 太さ
+<br><b>250～500Hz</b> モコモコ
+<br><b>1～2kHz</b> 輪郭
+<br><b>2～5kHz</b> アタック
+<br><b>8～12kHz</b> 輝き
+`
+};
+
+const problemGuideData = {
+  "こもる":"200～500Hz",
+  "鼻声":"700Hz～1kHz",
+  "キンキン":"2.5～5kHz",
+  "耳が痛い":"3～6kHz",
+  "シャリシャリ":"8～12kHz",
+  "抜けない":"2～4kHzを少し上げる",
+  "低音がボワボワ":"80～200Hz",
+  "ハウリング":"250Hz・315Hz・400Hz・630Hz・800Hz・1kHz付近を確認"
+};
+
+function toggleGuide(id){
+
+    const target=document.getElementById(id);
+
+    target.style.display =
+    target.style.display==="none" ? "block":"none";
+
+    if(id==="instrumentGuide"){
+
+        target.innerHTML="";
+
+        for(let name in instrumentGuideData){
+
+            target.innerHTML+=`
+            <div style="
+                background:#222;
+                padding:10px;
+                margin-bottom:10px;
+                border-radius:8px;">
+                <h4>${name}</h4>
+                ${instrumentGuideData[name]}
+            </div>`;
+        }
+
+    }
+
+    if(id==="problemGuide"){
+
+        target.innerHTML="";
+
+        for(let name in problemGuideData){
+
+            target.innerHTML+=`
+            <div style="
+                background:#222;
+                padding:10px;
+                margin-bottom:10px;
+                border-radius:8px;">
+                <b>${name}</b><br>
+                ${problemGuideData[name]}
+            </div>`;
+        }
+
+    }
+
+}
+
 /* -----------------------------------------
-    開発者用パスワード確認 (keion8396)
+    開発者用パスワード確認 
 ----------------------------------------- */
 function checkPassword() {
   const input = prompt("開発者用パスワードを入力してください：");
